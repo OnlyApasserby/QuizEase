@@ -232,6 +232,22 @@ bool QuestionDao::insertQuestions(const QList<Question> &questions, QString *err
     return true;
 }
 
+bool QuestionDao::recordImport(const QString &filePath, const QString &format, int pageCount,
+                               int questionCount, const QString &status, const QString &message)
+{
+    QSqlQuery query(m_db.database());
+    query.prepare(QStringLiteral(
+        "INSERT INTO import_records (file_path, file_format, page_count, question_cnt, status, message) "
+        "VALUES (?,?,?,?,?,?)"));
+    query.addBindValue(filePath.isEmpty() ? QStringLiteral("") : filePath);
+    query.addBindValue(format.isEmpty() ? QStringLiteral("") : format);
+    query.addBindValue(pageCount);
+    query.addBindValue(questionCount);
+    query.addBindValue(status.isEmpty() ? QStringLiteral("ok") : status);
+    query.addBindValue(message.isEmpty() ? QStringLiteral("") : message);
+    return query.exec();
+}
+
 int QuestionDao::startSession(int bankId)
 {
     QSqlQuery query(m_db.database());

@@ -41,6 +41,10 @@ public:
                     const GradeResult &grade);
     PracticeSummary finishSession(int sessionId, const QString &finishedAt = QString());
 
+    // 导入记录
+    bool recordImport(const QString &filePath, const QString &format, int pageCount,
+                      int questionCount, const QString &status, const QString &message);
+
     // 静态 JSON 编解码（供测试与插件共用）
     static QString encodeIntList(const QList<int> &values);
     static QList<int> decodeIntList(const QString &json);

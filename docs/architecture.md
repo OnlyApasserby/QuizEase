@@ -94,6 +94,10 @@ MinerU 链路：`POST /file-urls/batch` → `PUT` 签名 URL 直传 → `GET /ex
 | `src/ui/QuizDialog.*` | 答题对话框 | 重构为宿主 + 6 题型 `IAnswerWidget` 插件 |
 | `src/core/Types.*` / `sql/schema.sql` | 数据结构与建表 | 扩展 6 题型、答案结构、attempted 标记 |
 
+## 9.1 实施修订记录
+
+- 2026-12-25（P2）：契约落地时把「作答控件」与「判分规则」合并为单一 `IQuestionTypePlugin`（题型插件内聚 UI 与判分），6 个题型各一个 `qt_add_plugin` 目标；另加 `mineru_parser`、`question_extractor` 两个插件，共 8 个插件 DLL。未改变模块边界与依赖方向。
+
 ## 10. 用户确认记录
 
 - Confirmed by user: YES

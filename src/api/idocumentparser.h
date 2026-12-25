@@ -14,6 +14,7 @@ class IDocumentParser : public QObject, public IPlugin
 {
     Q_OBJECT
 public:
+    explicit IDocumentParser(QObject *parent = nullptr) : QObject(parent) {}
     virtual ~IDocumentParser() = default;
     virtual QStringList supportedExtensions() const = 0;   // 小写不含点，如 pdf/docx/xlsx
     virtual bool canParse(const QString &filePath) const = 0;

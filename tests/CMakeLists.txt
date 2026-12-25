@@ -11,3 +11,4 @@ endfunction()
 
 qe_add_test(tst_grading 60)
 qe_add_test(tst_database 60)
+qe_add_test(tst_extractor 60)

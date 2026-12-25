@@ -1,6 +1,7 @@
 #include "host/MainWindow.h"
 
 #include "core/AppConfig.h"
+#include "host/ImportDialog.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -121,7 +122,7 @@ MainWindow::MainWindow(PluginManager &plugins, QuestionDao &dao, QWidget *parent
     // 菜单栏
     auto *bankMenu = menuBar()->addMenu(QStringLiteral("题库"));
     bankMenu->addAction(QStringLiteral("手动添加题目"), this, &MainWindow::onAddQuestion);
-    bankMenu->addAction(QStringLiteral("导入文档（P2）"), this, &MainWindow::onImportDocument);
+    bankMenu->addAction(QStringLiteral("导入文档（MinerU）"), this, &MainWindow::onImportDocument);
     bankMenu->addSeparator();
     bankMenu->addAction(QStringLiteral("结束练习并查看成绩"), this, &MainWindow::onFinishSession);
 
@@ -446,8 +447,18 @@ void MainWindow::onAddQuestion()
 
 void MainWindow::onImportDocument()
 {
-    QMessageBox::information(this, QStringLiteral("导入文档"),
-                             QStringLiteral("PDF / Word / Excel 文档导入将在 P2 阶段实现（MinerU 云端解析 + 题目抽取 + 预览校对）。"));
+    if (!m_plugins.documentParser()) {
+        QMessageBox::warning(this, QStringLiteral("导入文档"),
+                             QStringLiteral("未加载文档解析插件（parser.mineru），无法导入。"));
+        return;
+    }
+    ImportDialog dialog(m_plugins.documentParser(), m_plugins.questionExtractor(), m_dao, this);
+    dialog.exec();
+    reloadBankList();
+    m_sessionId = m_dao.startSession(m_dao.defaultBankId());
+    m_savedAnswers.clear();
+    m_savedGrades.clear();
+    m_sessionFinished = false;
 }
 
 void MainWindow::onConfigureToken()

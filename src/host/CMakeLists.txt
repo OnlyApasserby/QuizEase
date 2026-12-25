@@ -4,6 +4,8 @@ qt_add_executable(QuizEase WIN32
     PluginManager.cpp
     MainWindow.h
     MainWindow.cpp
+    ImportDialog.h
+    ImportDialog.cpp
 )
 target_link_libraries(QuizEase PRIVATE qe_api qe_core Qt6::Widgets)
 qe_add_resources(QuizEase)

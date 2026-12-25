@@ -1,4 +1,6 @@
 #include "api/ianswerwidget.h"
+#include "api/idocumentparser.h"
+#include "api/iextractor.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -24,7 +26,7 @@ private slots:
         for (const QString &file : files) {
             QPluginLoader loader(dir.absoluteFilePath(file));
             QObject *obj = loader.instance();
-            if (!obj) continue;
+            if (!obj) { qDebug() << "load fail" << file << loader.errorString(); continue; }
             m_loaded.append(obj);
             if (auto *p = qobject_cast<IQuestionTypePlugin *>(obj))
                 m_plugins.insert(p->questionType(), p);
@@ -91,6 +93,25 @@ private slots:
         QCOMPARE(m_plugins.value(QuestionType::FillBlank)
                      ->grade(q, AnswerValue{{}, {QStringLiteral("QTextEdit")}, {}})
                      .score, 0.0);
+    }
+
+    void allEightPluginsLoad()
+    {
+        QDir dir(QStringLiteral(QE_PLUGIN_DIR));
+        const QStringList files = dir.entryList(QStringList() << QStringLiteral("*.dll")
+                                                              << QStringLiteral("*.so"), QDir::Files);
+        int qtype = 0, parser = 0, extractor = 0;
+        for (const QString &file : files) {
+            QPluginLoader loader(dir.absoluteFilePath(file));
+            QObject *obj = loader.instance();
+            if (!obj) continue;
+            if (qobject_cast<IQuestionTypePlugin *>(obj)) ++qtype;
+            if (qobject_cast<IDocumentParser *>(obj)) ++parser;
+            if (qobject_cast<IQuestionExtractor *>(obj)) ++extractor;
+        }
+        QCOMPARE(qtype, 6);
+        QCOMPARE(parser, 1);
+        QCOMPARE(extractor, 1);
     }
 
     void subjectiveOnlyMarksAttempted()

@@ -1,0 +1,1 @@
+add_subdirectory(mineru_parser)
