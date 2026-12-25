@@ -1,0 +1,36 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "msvc-qt",
+      "displayName": "MSVC 2026 x64 + Qt 6.8.4 (Debug/Release 多配置)",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "D:/Qt-debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "msvc-qt", "configuration": "Debug" },
+    { "name": "release", "configurePreset": "msvc-qt", "configuration": "Release" }
+  ],
+  "testPresets": [
+    {
+      "name": "debug",
+      "configurePreset": "msvc-qt",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true },
+      "execution": { "timeout": 120 }
+    },
+    {
+      "name": "release",
+      "configurePreset": "msvc-qt",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "execution": { "timeout": 120 }
+    }
+  ]
+}
