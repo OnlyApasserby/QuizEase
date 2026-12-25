@@ -12,3 +12,9 @@ endfunction()
 qe_add_test(tst_grading 60)
 qe_add_test(tst_database 60)
 qe_add_test(tst_extractor 60)
+
+# 实际链路集成测试（手动运行，不注册到 CTest，避免依赖网络与配额）
+qt_add_executable(e2e_mineru e2e_mineru.cpp)
+target_link_libraries(e2e_mineru PRIVATE qe_api Qt6::Core)
+target_compile_definitions(e2e_mineru PRIVATE
+    QE_PLUGIN_DIR="${CMAKE_BINARY_DIR}/bin/plugins")

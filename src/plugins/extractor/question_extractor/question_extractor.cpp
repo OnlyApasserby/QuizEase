@@ -64,10 +64,69 @@ QList<int> parseOptionIndices(const QString &text)
 
 QString cleanLine(QString line)
 {
+    // MinerU 会对 * _ # 等做反斜杠转义，先还原为纯文本（避免把 \* 当成强调标记）
+    for (const QString &esc : { QStringLiteral("\\*"), QStringLiteral("\\_"),
+                                QStringLiteral("\\#"), QStringLiteral("\\["),
+                                QStringLiteral("\\]"), QStringLiteral("\\)"),
+                                QStringLiteral("\\ ") }) {
+        line.replace(esc, esc.right(1));
+    }
     // 去掉 Markdown 强调标记，保留纯文本与 LaTeX（$...$）
     line.remove(QRegularExpression(QStringLiteral("\\*\\*(.+?)\\*\\*")));
-    line.replace(QLatin1Char('*'), QLatin1Char(' '));
     return line.trimmed().simplified();
+}
+
+// 把 MinerU 紧凑排版中挤在同一行的选项/题号断成独立行：
+//   例 "...（ ）A、空间索引B、全文索引C、非空索引D、唯一索引4、下列..."
+// 断行后再按题号切块，避免把选项与答案误并入题干或把下一题吞进上一题。
+QString normalizeLayout(const QString &markdown)
+{
+    QString text = markdown;
+    // 统一 Markdown 硬换行（行尾两空格 + 换行）
+    text.replace(QRegularExpression(QStringLiteral(" {2,}\\n")), QStringLiteral("\n"));
+    // 在中文顿号/全角点选项标记前断行（A、B、C、D、）。
+    // 保护 SQL 关键字尾字母 + 顿号（如 "DELETE、UPDATE" 中的 "E、"）不被误拆：
+    // 把这类位置临时替换成占位符，断行后再还原。
+    static const QRegularExpression sqlListRe(
+        QStringLiteral("\\b(DELETE|UPDATE|INSERT|SELECT|FROM|WHERE|GROUP|ORDER|HAVING|LIMIT|"
+                       "CREATE|ALTER|DROP|TABLE|JOIN|UNION|VALUES|SET|AND|OR|NOT|NULL|IN|IS|"
+                       "COUNT|SUM|AVG|MAX|MIN|ASC|DESC|DISTINCT|DEFAULT|UNIQUE|PRIMARY|"
+                       "FOREIGN|KEY|CASCADE|RESTRICT|ACTION|INDEX|VIEW|DATABASE)\\s*[、．]"));
+    QStringList protectedSql;
+    QString rebuilt;
+    int lastPos = 0;
+    QRegularExpressionMatchIterator it = sqlListRe.globalMatch(text);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        rebuilt += text.mid(lastPos, m.capturedStart() - lastPos);
+        protectedSql.append(m.captured(0));
+        rebuilt += QStringLiteral("\x01%1\x02").arg(protectedSql.size() - 1);
+        lastPos = m.capturedEnd();
+    }
+    rebuilt += text.mid(lastPos);
+    rebuilt.replace(QRegularExpression(QStringLiteral("(?=[A-H][、．])")), QStringLiteral("\n"));
+    for (int i = 0; i < protectedSql.size(); ++i)
+        rebuilt.replace(QStringLiteral("\x01%1\x02").arg(i), protectedSql.at(i));
+    text = rebuilt;
+    // 英文点/右括号选项标记：仅当前面是中文或右括号时断行，避免误伤 SQL 代码
+    text.replace(QRegularExpression(QStringLiteral("(?<=[\\x{4e00}-\\x{9fff}）)])(?=[A-H][.)])")),
+                 QStringLiteral("\n"));
+    const QStringList lines = text.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QStringList out;
+    for (const QString &line : lines) {
+        const QString trimmed = line.trimmed();
+        // 选项行尾部粘连的下一题题号（如 "D、唯一索引4、下列..."）断行
+        if (QRegularExpression(QStringLiteral("^[A-H][、．.)]")).match(trimmed).hasMatch()) {
+            QString split = trimmed;
+            split.replace(QRegularExpression(QStringLiteral("(?<=\\D)(?=\\d{1,3}[、])")),
+                          QStringLiteral("\n"));
+            for (const QString &piece : split.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+                out.append(piece.trimmed());
+        } else {
+            out.append(trimmed);
+        }
+    }
+    return out.join(QLatin1Char('\n'));
 }
 
 } // namespace
@@ -76,7 +135,7 @@ QList<QuestionCandidate> QuestionExtractorPlugin::extract(const QString &markdow
                                                            QStringList *warnings) const
 {
     QList<QuestionCandidate> result;
-    const QStringList lines = markdown.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    const QStringList lines = normalizeLayout(markdown).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
 
     // 按题号行切块
     struct Block { int number = 0; QStringList lines; };

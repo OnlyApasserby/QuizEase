@@ -75,6 +75,7 @@ private:
     QString m_zipUrl;
     QString m_zipPath;
     int m_pageCount = 0;
+    int m_totalPages = 0;       // 轮询中记录的总页数（done 时 extract_progress 可能不含 total_pages）
     int m_pollCount = 0;
     bool m_canceled = false;
 };

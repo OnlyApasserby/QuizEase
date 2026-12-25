@@ -34,6 +34,7 @@ fields (not subfolders).
 
 - [P2-001](./P2-MinerU文档导入/P2-001-QLatin1String中文比较失效.md) — QLatin1String 包裹中文导致比较恒为假
 - [P2-002](./P2-MinerU文档导入/P2-002-QObject派生接口的插件Q_INTERFACES.md) — QObject 派生接口的插件 Q_INTERFACES 声明
+- [P2-003](./P2-MinerU文档导入/P2-003-MinerU紧凑排版与页数统计.md) — MinerU 紧凑排版粘连与页数统计为 0（真实 PDF 实测）
 
 ## All entries
 
@@ -42,3 +43,4 @@ fields (not subfolders).
 | P1-001 | P1 核心练习闭环 | src/core/QuestionDao.cpp | test | minor | NOT NULL constraint failed | 2026-12-25 | [P1-001](./P1-核心练习闭环/P1-001-空QString绑定NOT NULL列.md) |
 | P2-001 | P2 MinerU 文档导入 | src/plugins/extractor/question_extractor | test | major | 中文标签比较失效导致答案错位 | 2026-12-25 | [P2-001](./P2-MinerU文档导入/P2-001-QLatin1String中文比较失效.md) |
 | P2-002 | P2 MinerU 文档导入 | src/plugins/parser/mineru_parser | build | major | 解析插件 qobject_cast 失败 | 2026-12-25 | [P2-002](./P2-MinerU文档导入/P2-002-QObject派生接口的插件Q_INTERFACES.md) |
+| P2-003 | P2 MinerU 文档导入 | src/plugins/extractor + mineru_parser | run | major | 选项粘连误判 + 页数恒为 0 | 2026-12-25 | [P2-003](./P2-MinerU文档导入/P2-003-MinerU紧凑排版与页数统计.md) |

@@ -191,6 +191,7 @@ void MineruParserPlugin::parse(const QString &filePath)
     m_batchId.clear();
     m_zipUrl.clear();
     m_pageCount = 0;
+    m_totalPages = 0;
     m_pollCount = 0;
 
     emit progressChanged(5, QStringLiteral("正在申请上传链接…"));
@@ -369,8 +370,11 @@ void MineruParserPlugin::handlePollReply()
     const int extracted = progress.value(QStringLiteral("extracted_pages")).toInt();
     const int total = progress.value(QStringLiteral("total_pages")).toInt();
 
+    if (total > 0)
+        m_totalPages = total;
+
     if (state == QLatin1String("done")) {
-        m_pageCount = total;
+        m_pageCount = total > 0 ? total : m_totalPages;
         m_zipUrl = item.value(QStringLiteral("full_zip_url")).toString();
         if (m_zipUrl.isEmpty()) {
             finishWithError(QStringLiteral("MinerU 未返回结果包地址，请稍后重试。"));
