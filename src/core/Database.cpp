@@ -15,7 +15,35 @@ namespace qe {
 
 namespace {
 const char *const kDefaultConnectionName = "qe_main";
+
+bool ensureColumn(QSqlDatabase db, const QString &table, const QString &column,
+                  const QString &ddl, QString *errorMessage)
+{
+    QSqlQuery info(db);
+    if (!info.exec(QStringLiteral("PRAGMA table_info(%1)").arg(table))) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("读取表结构失败：%1").arg(info.lastError().text());
+        return false;
+    }
+    bool exists = false;
+    while (info.next()) {
+        if (info.value(1).toString() == column) {
+            exists = true;
+            break;
+        }
+    }
+    if (exists)
+        return true;
+    QSqlQuery alter(db);
+    if (!alter.exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN %2").arg(table, ddl))) {
+        if (errorMessage)
+            *errorMessage = QStringLiteral("迁移表 %1 失败：%2").arg(table, alter.lastError().text());
+        return false;
+    }
+    qInfo() << "[Database] migrated column" << table + "." + column;
+    return true;
 }
+} // namespace
 
 Database::Database(QObject *parent)
     : QObject(parent)
@@ -96,7 +124,26 @@ QSqlDatabase Database::database() const
 
 bool Database::ensureSchema(QString *errorMessage)
 {
-    return executeScriptFile(QStringLiteral(":/sql/schema.sql"), errorMessage);
+    if (!executeScriptFile(QStringLiteral(":/sql/schema.sql"), errorMessage))
+        return false;
+    // EX1 兼容迁移：旧库的 wrong_questions 表缺少分类/标签列时增量补列
+    QSqlDatabase db = database();
+    if (!ensureColumn(db, QStringLiteral("wrong_questions"), QStringLiteral("category"),
+                      QStringLiteral("category TEXT NOT NULL DEFAULT '未分类'"), errorMessage)
+        || !ensureColumn(db, QStringLiteral("wrong_questions"), QStringLiteral("tags"),
+                         QStringLiteral("tags TEXT NOT NULL DEFAULT '[]'"), errorMessage)) {
+        reportError(errorMessage ? *errorMessage : QStringLiteral("数据库迁移失败"), errorMessage);
+        return false;
+    }
+    // EX2 兼容迁移：旧 session_papers 表补时间限制与开始时间列
+    if (!ensureColumn(db, QStringLiteral("session_papers"), QStringLiteral("time_limit_seconds"),
+                      QStringLiteral("time_limit_seconds INTEGER NOT NULL DEFAULT 0"), errorMessage)
+        || !ensureColumn(db, QStringLiteral("session_papers"), QStringLiteral("started_at"),
+                         QStringLiteral("started_at TEXT NOT NULL DEFAULT ''"), errorMessage)) {
+        reportError(errorMessage ? *errorMessage : QStringLiteral("数据库迁移失败"), errorMessage);
+        return false;
+    }
+    return true;
 }
 
 bool Database::seedIfEmpty(QString *errorMessage)

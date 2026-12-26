@@ -14,4 +14,5 @@ powershell -ExecutionPolicy Bypass -File "C:\Users\19117\.codebuddy\skills\qt-ms
 
 - 产物：`build/bin/QuizEase.exe`、`build/bin/plugins/*.dll`（六种题型插件）、`build/bin/quiz_ease.db`（首次运行生成，与 exe 同目录）。
 - 测试：`& "C:\Program Files\CMake\bin\ctest.exe" --test-dir "f:\quizease\build" -C Release --output-on-failure --timeout 600`
+- 打包：`powershell -ExecutionPolicy Bypass -File "f:\quizease\scripts\package.ps1" -Version 1.0.0 -Config Release`（仅读写 `dist/`，详见 `docs/release.md`）。
 - 环境基线以实跑 `qt-msvc-cmake/scripts/verify-env.ps1` 为准（MSVC 18 + Qt 6.8.4 debug_and_release @ D:/Qt-debug + CMake 4.4.2）。

@@ -24,6 +24,11 @@ public:
 
     QList<QuestionCandidate> extract(const QString &markdown,
                                       QStringList *warnings = nullptr) const override;
+    QList<AnswerEntry> extractAnswers(const QString &markdown,
+                                      QStringList *warnings = nullptr) const override;
+    QList<QuestionCandidate> mergeAnswers(const QList<QuestionCandidate> &candidates,
+                                          const QList<AnswerEntry> &answers,
+                                          QStringList *warnings = nullptr) const override;
 };
 
 } // namespace qe

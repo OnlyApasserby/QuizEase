@@ -97,6 +97,100 @@ B. 错误
         QVERIFY(list.at(5).referenceAnswer.contains(QStringLiteral("2k")));
         QCOMPARE(list.at(5).score, 0.0);
     }
+
+    void answerTableAndMergeByNumber()
+    {
+        const QString exam = QStringLiteral(R"(
+## 一、选择题
+1、索引的主要作用是（ ）
+A、加快查询
+B、占用空间
+C、保证唯一
+D、维护数据
+2、以下可以多选的是（ ）
+A、甲
+B、乙
+C、丙
+## 二、判断题
+1、MySQL 是关系型数据库。
+2、DELETE 可以删除表结构。
+## 三、综合查询题
+1、查询学生表中的全部记录。
+)");
+        QStringList warnings;
+        QList<QuestionCandidate> candidates = m_extractor->extract(exam, &warnings);
+        QCOMPARE(candidates.size(), 5);
+        QCOMPARE(candidates.at(0).section, QStringLiteral("choice"));
+        QCOMPARE(candidates.at(0).number, 1);
+        QCOMPARE(candidates.at(2).section, QStringLiteral("judged"));
+        QCOMPARE(candidates.at(2).type, QuestionType::Judge);
+        QCOMPARE(candidates.at(4).section, QStringLiteral("subjective"));
+
+        const QString answers = QStringLiteral(R"(
+# 参考答案
+## 一、选择题
+<table><tr><td rowspan=1 colspan=1>题号</td><td rowspan=1 colspan=1>答案</td><td rowspan=1 colspan=1>题号</td><td rowspan=1 colspan=1>答案</td></tr><tr><td rowspan=1 colspan=1>1</td><td rowspan=1 colspan=1>C</td><td rowspan=1 colspan=1>2</td><td rowspan=1 colspan=1>AB</td></tr></table>
+## 二、判断题
+<table><tr><td colspan="1" rowspan="1">题号</td><td colspan="1" rowspan="1">1</td><td colspan="1" rowspan="1">2</td></tr><tr><td colspan="1" rowspan="1">答案</td><td colspan="1" rowspan="1">T</td><td colspan="1" rowspan="1">F</td></tr></table>
+## 三、综合查询题
+<table><tr><td>1、SELECT * FROM 学生表;</td></tr></table>
+)");
+        QStringList answerWarnings;
+        const QList<AnswerEntry> parsed = m_extractor->extractAnswers(answers, &answerWarnings);
+        QCOMPARE(parsed.size(), 5);
+        int choice = 0, judge = 0, subjective = 0;
+        for (const AnswerEntry &e : parsed) {
+            if (e.section == QLatin1String("choice")) ++choice;
+            else if (e.section == QLatin1String("judged")) ++judge;
+            else if (e.section == QLatin1String("subjective")) ++subjective;
+        }
+        QCOMPARE(choice, 2);
+        QCOMPARE(judge, 2);
+        QCOMPARE(subjective, 1);
+
+        QStringList mergeWarnings;
+        candidates = m_extractor->mergeAnswers(candidates, parsed, &mergeWarnings);
+        QCOMPARE(candidates.size(), 5);
+        QCOMPARE(candidates.at(0).type, QuestionType::Single);
+        QCOMPARE(candidates.at(0).correctOptions, QList<int>({2}));
+        QCOMPARE(candidates.at(1).type, QuestionType::Multiple);
+        QCOMPARE(candidates.at(1).correctOptions, QList<int>({0, 1}));
+        QCOMPARE(candidates.at(2).type, QuestionType::Judge);
+        QCOMPARE(candidates.at(2).correctOptions, QList<int>({0}));
+        QCOMPARE(candidates.at(3).type, QuestionType::Judge);
+        QCOMPARE(candidates.at(3).correctOptions, QList<int>({1}));
+        QCOMPARE(candidates.at(4).type, QuestionType::ShortAnswer);
+        QVERIFY(candidates.at(4).referenceAnswer.contains(QStringLiteral("SELECT")));
+        QCOMPARE(candidates.at(4).score, 0.0);
+        QVERIFY(!mergeWarnings.isEmpty());
+    }
+
+    void splitsGluedQuestionAndOptionContinuation()
+    {
+        const QString markdown = QStringLiteral(R"(
+10、第一题题干是什么？
+A、选项甲
+B、选项乙
+续行内容
+C、选项丙
+D、选项丁
+11、第二题题干？结果的全部值12、第三题题干？
+A、甲
+B、乙
+C、丙
+D、丁
+)");
+        QStringList warnings;
+        const QList<QuestionCandidate> list = m_extractor->extract(markdown, &warnings);
+        QCOMPARE(list.size(), 3);
+        QCOMPARE(list.at(0).number, 10);
+        QCOMPARE(list.at(0).options.size(), 4);
+        QVERIFY(list.at(0).options.at(1).contains(QStringLiteral("续行内容")));
+        QCOMPARE(list.at(1).number, 11);
+        QVERIFY(!list.at(1).stem.contains(QStringLiteral("12、")));
+        QCOMPARE(list.at(2).number, 12);
+        QVERIFY(list.at(2).stem.startsWith(QStringLiteral("第三题")));
+    }
 };
 
 QTEST_MAIN(ExtractorTest)

@@ -16,6 +16,13 @@
 #include <QStyleHints>
 #include <QtDebug>
 
+#include <cstdio>
+#include <cstring>
+
+#ifndef QUIZEASE_VERSION
+#define QUIZEASE_VERSION "1.0.0"
+#endif
+
 namespace {
 QString loadGlobalStyleSheet()
 {
@@ -28,8 +35,16 @@ QString loadGlobalStyleSheet()
 
 int main(int argc, char *argv[])
 {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--version") == 0) {
+            std::printf("QuizEase %s\n", QUIZEASE_VERSION);
+            return 0;
+        }
+    }
+
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("QuizEase"));
+    QApplication::setApplicationVersion(QStringLiteral(QUIZEASE_VERSION));
     QApplication::setOrganizationName(QStringLiteral("QuizEase"));
 
     if (QStyle *fusion = QStyleFactory::create(QStringLiteral("Fusion")))

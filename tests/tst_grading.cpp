@@ -130,6 +130,27 @@ private slots:
         QCOMPARE(empty.attempted, false);
         QCOMPARE(empty.score, 0.0);
     }
+
+    void hasProvidedAnswerByType()
+    {
+        Question q;
+        q.type = QuestionType::Single;
+        QVERIFY(!qe::hasProvidedAnswer(q, AnswerValue{}));
+        QVERIFY(qe::hasProvidedAnswer(q, AnswerValue{{0}, {}, {}}));
+
+        q.type = QuestionType::Judge;
+        QVERIFY(!qe::hasProvidedAnswer(q, AnswerValue{}));
+        QVERIFY(qe::hasProvidedAnswer(q, AnswerValue{{1}, {}, {}}));
+
+        q.type = QuestionType::FillBlank;
+        QVERIFY(!qe::hasProvidedAnswer(q, AnswerValue{{}, {}, {}}));
+        QVERIFY(!qe::hasProvidedAnswer(q, AnswerValue{{}, {QStringLiteral("a"), QStringLiteral("  ")}, {}}));
+        QVERIFY(qe::hasProvidedAnswer(q, AnswerValue{{}, {QStringLiteral(" a "), QStringLiteral("b")}, {}}));
+
+        q.type = QuestionType::ShortAnswer;
+        QVERIFY(!qe::hasProvidedAnswer(q, AnswerValue{{}, {}, QStringLiteral("   ")}));
+        QVERIFY(qe::hasProvidedAnswer(q, AnswerValue{{}, {}, QStringLiteral("作答")}));
+    }
 };
 
 QTEST_MAIN(GradingTest)

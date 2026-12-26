@@ -53,6 +53,9 @@ struct Question {
     bool isValid() const { return id > 0 && !stem.trimmed().isEmpty(); }
 };
 
+// 一次作答是否已完成（EX2：选择/判断需有选项，填空各空非空，主观题文本非空）
+bool hasProvidedAnswer(const Question &question, const AnswerValue &answer);
+
 // 判分结果
 struct GradeResult {
     bool isObjective = true;           // 是否客观题
@@ -73,8 +76,19 @@ struct ParseResult {
     QStringList warnings;
 };
 
+// 答案文档中抽取的一条答案（按「分节分类 + 题号」定位）
+struct AnswerEntry {
+    int number = 0;                    // 题号（分节内从 1 开始）
+    QString section;                   // 分节分类：choice / judged / fillblank / subjective / unknown
+    QString answer;                    // 原始答案文本（选择题如 C/AB，判断题 T/F，主观题为参考答案）
+
+    bool isValid() const { return number > 0 && !answer.trimmed().isEmpty(); }
+};
+
 // 题目抽取候选项
 struct QuestionCandidate {
+    int number = 0;                    // 文档内题号（分节内编号）
+    QString section;                   // 所在分节分类：choice / judged / fillblank / subjective / unknown
     QuestionType type = QuestionType::Single;
     QString stem;
     QStringList options;

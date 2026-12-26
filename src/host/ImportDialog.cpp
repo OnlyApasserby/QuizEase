@@ -48,6 +48,16 @@ ImportDialog::ImportDialog(IDocumentParser *parser, IQuestionExtractor *extracto
     fileRow->addWidget(m_fileLabel, 1);
     layout->addLayout(fileRow);
 
+    // 答案文档行（评分标准 / 答案表，按分节+题号合并）
+    auto *answerRow = new QHBoxLayout;
+    m_answerButton = new QPushButton(QStringLiteral("选择答案文档并合并…"), this);
+    answerRow->addWidget(m_answerButton);
+    auto *answerHint = new QLabel(
+        QStringLiteral("可选：先解析试卷，再选择评分标准/答案文档（HTML 答案表 + 编号参考答案），按分节与题号自动合并"), this);
+    answerHint->setWordWrap(true);
+    answerRow->addWidget(answerHint, 1);
+    layout->addLayout(answerRow);
+
     // 解析控制行
     auto *ctrlRow = new QHBoxLayout;
     m_parseButton = new QPushButton(QStringLiteral("开始解析并抽取题目"), this);
@@ -96,6 +106,7 @@ ImportDialog::ImportDialog(IDocumentParser *parser, IQuestionExtractor *extracto
 
     connect(m_chooseButton, &QPushButton::clicked, this, &ImportDialog::onChooseFile);
     connect(m_parseButton, &QPushButton::clicked, this, &ImportDialog::onParse);
+    connect(m_answerButton, &QPushButton::clicked, this, &ImportDialog::onMergeAnswers);
     connect(m_cancelButton, &QPushButton::clicked, this, &ImportDialog::onCancelParse);
     connect(m_deleteButton, &QPushButton::clicked, this, &ImportDialog::onDeleteRow);
     connect(m_importButton, &QPushButton::clicked, this, &ImportDialog::onConfirmImport);
@@ -126,6 +137,9 @@ void ImportDialog::setBusy(bool busy)
     m_chooseButton->setEnabled(!busy);
     m_parseButton->setEnabled(!busy && m_parser != nullptr && !m_filePath.isEmpty());
     m_cancelButton->setEnabled(busy);
+    if (m_answerButton)
+        m_answerButton->setEnabled(!busy && m_parser != nullptr && m_extractor != nullptr
+                                   && !m_candidates.isEmpty());
     m_importButton->setEnabled(!busy && m_table->rowCount() > 0);
     m_deleteButton->setEnabled(!busy && m_table->rowCount() > 0);
 }
@@ -153,8 +167,10 @@ void ImportDialog::onParse()
 {
     if (!m_parser || m_filePath.isEmpty()) return;
     m_table->setRowCount(0);
+    m_candidates.clear();
     m_markdown.clear();
     m_log->clear();
+    m_parseMode = ParseMode::Questions;
 
     if (!m_parser->canParse(m_filePath)) {
         m_log->append(QStringLiteral("不支持的文件格式或文件不存在。"));
@@ -171,12 +187,52 @@ void ImportDialog::onParse()
     connect(m_parser, &IDocumentParser::failed, this, &ImportDialog::onParserFailed,
             Qt::UniqueConnection);
     connect(m_parser, &IDocumentParser::canceled, this, [this]() {
+        m_parseMode = ParseMode::Questions;
         setBusy(false);
         m_stageLabel->setText(QStringLiteral("已取消解析"));
         m_log->append(QStringLiteral("解析已取消。"));
     }, Qt::UniqueConnection);
 
     m_parser->parse(m_filePath);
+}
+
+void ImportDialog::onMergeAnswers()
+{
+    if (!m_parser || !m_extractor || m_candidates.isEmpty())
+        return;
+    QStringList exts;
+    for (const QString &ext : m_parser->supportedExtensions())
+        exts << QStringLiteral("*.%1").arg(ext);
+    const QString filter = QStringLiteral("答案文档 (%1);;所有文件 (*.*)").arg(exts.join(QLatin1Char(' ')));
+    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("选择答案文档（评分标准）"),
+                                                       QString(), filter);
+    if (path.isEmpty())
+        return;
+    if (!m_parser->canParse(path)) {
+        m_log->append(QStringLiteral("不支持的答案文档格式或文件不存在：%1").arg(path));
+        return;
+    }
+
+    m_parseMode = ParseMode::Answers;
+    setBusy(true);
+    m_stageLabel->setText(QStringLiteral("开始解析答案文档…"));
+    m_progress->setValue(0);
+    m_log->append(QStringLiteral("解析答案文档：%1").arg(QFileInfo(path).fileName()));
+
+    connect(m_parser, &IDocumentParser::progressChanged, this, &ImportDialog::onParserProgress,
+            Qt::UniqueConnection);
+    connect(m_parser, &IDocumentParser::parsed, this, &ImportDialog::onParserFinished,
+            Qt::UniqueConnection);
+    connect(m_parser, &IDocumentParser::failed, this, &ImportDialog::onParserFailed,
+            Qt::UniqueConnection);
+    connect(m_parser, &IDocumentParser::canceled, this, [this]() {
+        m_parseMode = ParseMode::Questions;
+        setBusy(false);
+        m_stageLabel->setText(QStringLiteral("已取消解析"));
+        m_log->append(QStringLiteral("答案文档解析已取消。"));
+    }, Qt::UniqueConnection);
+
+    m_parser->parse(path);
 }
 
 void ImportDialog::onCancelParse()
@@ -193,6 +249,31 @@ void ImportDialog::onParserProgress(int percent, const QString &stage)
 
 void ImportDialog::onParserFinished(const qe::ParseResult &result)
 {
+    const ParseMode mode = m_parseMode;
+    m_parseMode = ParseMode::Questions;
+
+    if (mode == ParseMode::Answers) {
+        if (!m_extractor) {
+            setBusy(false);
+            m_log->append(QStringLiteral("未加载题目抽取插件（extractor.rule），无法合并答案。"));
+            return;
+        }
+        for (const QString &w : result.warnings)
+            m_log->append(QStringLiteral("答案文档告警：%1").arg(w));
+        QStringList warnings;
+        const QList<AnswerEntry> answers = m_extractor->extractAnswers(result.markdown, &warnings);
+        m_log->append(QStringLiteral("答案文档解析完成：%1 页，识别 %2 条答案。")
+                          .arg(result.pageCount).arg(answers.size()));
+        m_candidates = m_extractor->mergeAnswers(m_candidates, answers, &warnings);
+        for (const QString &w : warnings)
+            m_log->append(QStringLiteral("答案合并告警：%1").arg(w));
+        populateTable(m_candidates);
+        setBusy(false);
+        m_stageLabel->setText(QStringLiteral("答案已合并：共 %1 道候选题，请校对后入库")
+                                  .arg(m_candidates.size()));
+        return;
+    }
+
     m_markdown = result.markdown;
     m_pageCount = result.pageCount;
     for (const QString &w : result.warnings)
@@ -206,16 +287,17 @@ void ImportDialog::onParserFinished(const qe::ParseResult &result)
         return;
     }
     QStringList warnings;
-    const QList<QuestionCandidate> candidates = m_extractor->extract(result.markdown, &warnings);
+    m_candidates = m_extractor->extract(result.markdown, &warnings);
     for (const QString &w : warnings)
         m_log->append(QStringLiteral("抽取告警：%1").arg(w));
-    populateTable(candidates);
+    populateTable(m_candidates);
     setBusy(false);
-    m_stageLabel->setText(QStringLiteral("抽取到 %1 道候选题，请校对后入库").arg(candidates.size()));
+    m_stageLabel->setText(QStringLiteral("抽取到 %1 道候选题，请校对后入库").arg(m_candidates.size()));
 }
 
 void ImportDialog::onParserFailed(const QString &message)
 {
+    m_parseMode = ParseMode::Questions;
     setBusy(false);
     m_stageLabel->setText(QStringLiteral("解析失败"));
     m_log->append(QStringLiteral("错误：%1").arg(message));
@@ -242,7 +324,12 @@ void ImportDialog::populateTable(const QList<QuestionCandidate> &candidates)
         QString answer;
         if (c.type == QuestionType::FillBlank)
             answer = c.blankAnswers.join(QLatin1Char(';'));
-        else if (isObjective(c.type)) {
+        else if (c.type == QuestionType::Judge) {
+            if (c.correctOptions.contains(0))
+                answer = QStringLiteral("正确");
+            else if (c.correctOptions.contains(1))
+                answer = QStringLiteral("错误");
+        } else if (isObjective(c.type)) {
             QStringList letters;
             for (int idx : c.correctOptions)
                 letters.append(QChar(QLatin1Char('A').unicode() + idx));
@@ -275,7 +362,21 @@ Question ImportDialog::candidateToQuestion(int row) const
     q.sourceRef = m_filePath.isEmpty() ? QStringLiteral("import")
                                        : QStringLiteral("%1").arg(m_filePath.section(QLatin1Char('/'), -1));
 
-    if (q.type == QuestionType::FillBlank) {
+    if (q.type == QuestionType::Judge) {
+        if (q.options.size() < 2)
+            q.options = QStringList{ QStringLiteral("正确"), QStringLiteral("错误") };
+        const QString s = answer.trimmed();
+        int idx = -1;
+        if (s == QStringLiteral("正确") || s == QStringLiteral("对") || s.compare(QLatin1String("T"), Qt::CaseInsensitive) == 0
+            || s.compare(QLatin1String("A"), Qt::CaseInsensitive) == 0)
+            idx = 0;
+        else if (s == QStringLiteral("错误") || s == QStringLiteral("错") || s.compare(QLatin1String("F"), Qt::CaseInsensitive) == 0
+                 || s.compare(QLatin1String("B"), Qt::CaseInsensitive) == 0)
+            idx = 1;
+        if (idx >= 0)
+            q.correctOptions = { idx };
+        q.referenceAnswer = ref;
+    } else if (q.type == QuestionType::FillBlank) {
         q.blankAnswers = answer.split(QLatin1Char(';'), Qt::SkipEmptyParts);
         q.referenceAnswer = ref;
     } else if (isObjective(q.type)) {
@@ -287,11 +388,6 @@ Question ImportDialog::candidateToQuestion(int row) const
                 int idx = s.at(0).unicode() - QLatin1Char('A').unicode();
                 if (idx < q.options.size() && !q.correctOptions.contains(idx))
                     q.correctOptions.append(idx);
-            } else if (q.type == QuestionType::Judge) {
-                const int j = (s == QLatin1String("正确") || s == QLatin1String("对")) ? 0
-                            : (s == QLatin1String("错误") || s == QLatin1String("错")) ? 1 : -1;
-                if (j >= 0 && !q.correctOptions.contains(j))
-                    q.correctOptions.append(j);
             }
         }
         std::sort(q.correctOptions.begin(), q.correctOptions.end());

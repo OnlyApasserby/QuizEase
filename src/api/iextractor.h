@@ -16,6 +16,15 @@ public:
     virtual ~IQuestionExtractor() = default;
     virtual QList<QuestionCandidate> extract(const QString &markdown,
                                               QStringList *warnings = nullptr) const = 0;
+
+    // 从评分标准 / 答案文档中解析答案（HTML 答案表 + 编号段落参考答案）
+    virtual QList<AnswerEntry> extractAnswers(const QString &markdown,
+                                              QStringList *warnings = nullptr) const = 0;
+
+    // 按「分节分类 + 题号」把答案合并进候选题（返回合并后的新列表）
+    virtual QList<QuestionCandidate> mergeAnswers(const QList<QuestionCandidate> &candidates,
+                                                  const QList<AnswerEntry> &answers,
+                                                  QStringList *warnings = nullptr) const = 0;
 };
 
 } // namespace qe

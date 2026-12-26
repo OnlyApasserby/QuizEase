@@ -97,6 +97,12 @@ MinerU 链路：`POST /file-urls/batch` → `PUT` 签名 URL 直传 → `GET /ex
 ## 9.1 实施修订记录
 
 - 2026-12-25（P2）：契约落地时把「作答控件」与「判分规则」合并为单一 `IQuestionTypePlugin`（题型插件内聚 UI 与判分），6 个题型各一个 `qt_add_plugin` 目标；另加 `mineru_parser`、`question_extractor` 两个插件，共 8 个插件 DLL。未改变模块边界与依赖方向。
+- 2026-12-25（P2 答案合并 + P3）：`IQuestionExtractor` 增加 `extractAnswers()` / `mergeAnswers()`；`QuestionCandidate` / `AnswerEntry` 增加 `number` 与 `section`（分节分类：choice / judged / fillblank / subjective / unknown）。答案合并按「分节 + 题号」匹配，主观题只填参考答案、不评分。
+- 2026-12-25（P3）：schema 新增 `subjective_assessments`（主观题自评等级）、`wrong_questions`（错题本）、`session_state`（恢复位置），均由 `ensureSchema()` 幂等建表，不改动已有列；`QuestionDao` 增加会话恢复、自评、错题本与统计接口；宿主新增自评控件、错题练习筛选与统计对话框。
+- 2026-12-25（P4）：抽取器增强粘连题号拆分（仅 `N=当前题号+1` 且无前导零）、选项跨行续行、全角选项/填空识别；`QuestionDao` 增加题库 JSON 往返导入导出（`format=quizease-bank, version=1`，去重与事务）；主窗口增加导入/导出入口；`QuizEase.exe --version` 输出版本；新增 `scripts/package.ps1`、`scripts/QuizEase.nsi` 产出 portable 目录/zip 与 NSIS 安装包到 `dist/`。
+- 2026-12-25（EX1）：题库增加新增/修改/删除/搜索（`QuestionDao::addBank/updateBank/deleteBank/searchBanks`）与题目搜索、随机抽题；新增 `PaperTemplates` 内置组卷模板与 `PaperDialog` 抽题组卷，试卷题号与标题存入 `session_papers` 支持会话恢复；错题本增加分类与标签（`wrong_questions.category/tags`，旧库由 `ensureSchema` 增量补列）及 `WrongBookDialog` 管理界面；存储演进评估见 `docs/storage-evaluation.md`（不切换 MySQL，保留 DAO 边界/JSON 导出/可移植表结构）。
+- 2026-12-25（EX2）：题库练习客观题评分后直接展示正确答案（选项字母+内容/判断词）并保留解析；组卷练习改为草稿模式（`paper_drafts` 随时保存/自动保存），`session_papers` 增加 `time_limit_seconds/started_at`（旧库增量补列），`PaperDialog` 提供内置默认时间（题数×1.5）与推算时间（客观 1 分钟/题、主观 5 分钟/题）及自定义时间；组卷仅在全题作答后点击「提交试卷」或倒计时结束（自动提交已作答题目、未作答不计错）时结束，组卷模式禁用提前结束/重开/导入；选择/判断题未选择时提示作答不判错；新增 `QuestionLink` 纯函数拼接 `https://chat.deepseek.com/?q=...&autosend=1&search=1` 与 `BrowserLauncher`（Edge 优先、系统浏览器回退），仅题库练习/错题练习启用（组卷模式禁用）。
+- 2026-12-25（EX2 补充）：「题库」菜单提供「结束组卷练习」入口（仅组卷模式可用），点击确认「是否要终止练习」后调用 `QuestionDao::abandonSession()` 删除当前未完成会话及其级联的 `session_papers/paper_drafts/练习记录`，恢复普通题库练习；不评分、不写 `practice_answers`、不记录错题、不计入统计。
 
 ## 10. 用户确认记录
 

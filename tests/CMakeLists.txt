@@ -12,6 +12,7 @@ endfunction()
 qe_add_test(tst_grading 60)
 qe_add_test(tst_database 60)
 qe_add_test(tst_extractor 60)
+qe_add_test(tst_link 60)
 
 # 实际链路集成测试（手动运行，不注册到 CTest，避免依赖网络与配额）
 qt_add_executable(e2e_mineru e2e_mineru.cpp)

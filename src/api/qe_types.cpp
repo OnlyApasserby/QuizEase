@@ -44,6 +44,28 @@ bool isObjective(QuestionType type)
     return type != QuestionType::ShortAnswer && type != QuestionType::Proof;
 }
 
+bool hasProvidedAnswer(const Question &question, const AnswerValue &answer)
+{
+    switch (question.type) {
+    case QuestionType::Single:
+    case QuestionType::Multiple:
+    case QuestionType::Judge:
+        return !answer.selected.isEmpty();
+    case QuestionType::FillBlank:
+        if (answer.blanks.isEmpty())
+            return false;
+        for (const QString &blank : answer.blanks) {
+            if (blank.trimmed().isEmpty())
+                return false;
+        }
+        return true;
+    case QuestionType::ShortAnswer:
+    case QuestionType::Proof:
+        return !answer.text.trimmed().isEmpty();
+    }
+    return false;
+}
+
 bool AnswerValue::isEmpty() const
 {
     return selected.isEmpty() && blanks.isEmpty() && text.trimmed().isEmpty();

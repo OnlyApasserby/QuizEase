@@ -37,10 +37,12 @@ private slots:
     void onParserProgress(int percent, const QString &stage);
     void onParserFinished(const qe::ParseResult &result);
     void onParserFailed(const QString &message);
+    void onMergeAnswers();
     void onDeleteRow();
     void onConfirmImport();
 
 private:
+    enum class ParseMode { Questions, Answers };
     void setBusy(bool busy);
     void populateTable(const QList<QuestionCandidate> &candidates);
     void updateTableHeader();
@@ -54,6 +56,8 @@ private:
     QString m_markdown;
     int m_pageCount = 0;
     bool m_busy = false;
+    ParseMode m_parseMode = ParseMode::Questions;
+    QList<QuestionCandidate> m_candidates;
 
     QLabel *m_fileLabel = nullptr;
     QComboBox *m_bankCombo = nullptr;
@@ -64,6 +68,7 @@ private:
     QPushButton *m_chooseButton = nullptr;
     QPushButton *m_parseButton = nullptr;
     QPushButton *m_cancelButton = nullptr;
+    QPushButton *m_answerButton = nullptr;
     QPushButton *m_importButton = nullptr;
     QPushButton *m_deleteButton = nullptr;
 };

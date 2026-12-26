@@ -71,6 +71,53 @@ CREATE TABLE IF NOT EXISTS practice_answers (
 
 CREATE INDEX IF NOT EXISTS idx_answers_session ON practice_answers(session_id);
 
+-- --------------------------- 主观题自评 ---------------------------
+-- 主观题不评分、不计入总成绩，仅记录用户自评等级：0 未掌握 / 1 部分掌握 / 2 已掌握
+CREATE TABLE IF NOT EXISTS subjective_assessments (
+    session_id  INTEGER NOT NULL REFERENCES practice_sessions(id) ON DELETE CASCADE,
+    question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    level       INTEGER NOT NULL DEFAULT 0,
+    updated_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (session_id, question_id)
+);
+
+-- --------------------------- 错题本 ---------------------------
+CREATE TABLE IF NOT EXISTS wrong_questions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id   INTEGER NOT NULL UNIQUE REFERENCES questions(id) ON DELETE CASCADE,
+    wrong_count   INTEGER NOT NULL DEFAULT 1,
+    source        TEXT    NOT NULL DEFAULT 'practice',
+    last_wrong_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    category      TEXT    NOT NULL DEFAULT '未分类',
+    tags          TEXT    NOT NULL DEFAULT '[]'
+);
+
+-- --------------------------- 会话恢复状态 ---------------------------
+CREATE TABLE IF NOT EXISTS session_state (
+    session_id       INTEGER PRIMARY KEY REFERENCES practice_sessions(id) ON DELETE CASCADE,
+    last_question_id INTEGER NOT NULL DEFAULT 0,
+    updated_at       TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- --------------------------- 会话组卷（EX1 / EX2） ---------------------------
+CREATE TABLE IF NOT EXISTS session_papers (
+    session_id         INTEGER PRIMARY KEY REFERENCES practice_sessions(id) ON DELETE CASCADE,
+    title              TEXT    NOT NULL DEFAULT '',
+    question_ids       TEXT    NOT NULL DEFAULT '[]',
+    time_limit_seconds INTEGER NOT NULL DEFAULT 0,
+    started_at         TEXT    NOT NULL DEFAULT '',
+    created_at         TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 组卷草稿：作答过程中随时保存，最终提交或超时结束时再统一评分入 practice_answers
+CREATE TABLE IF NOT EXISTS paper_drafts (
+    session_id  INTEGER NOT NULL REFERENCES practice_sessions(id) ON DELETE CASCADE,
+    question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    answer_json TEXT    NOT NULL DEFAULT '{}',
+    updated_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (session_id, question_id)
+);
+
 -- --------------------------- 导入记录 ---------------------------
 CREATE TABLE IF NOT EXISTS import_records (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
